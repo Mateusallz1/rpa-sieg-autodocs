@@ -1,0 +1,62 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Claude Code (configurações locais do IDE)
+.claude/
+
+# ============================================================
+# DADOS SENSÍVEIS — NUNCA versionar
+# ============================================================
+# Perfil do Chrome (cookies de sessão SIEG, credenciais salvas, histórico)
+data/chrome-profile/
+chrome-profile/
+
+# Planilhas de empresas (CNPJ, IE, dados cadastrais de clientes)
+data/empresas.*
+data/*.xlsx
+data/*.xls
+data/*.csv
+
+# Logs de execução (contêm CNPJs, nomes e mensagens de erro com dados reais)
+logs/
+*.log
+
+# Auth e storage state do Playwright
+data/auth.json
+auth.json
+storage_state.json
+
+# Screenshots/vídeos de debug do Playwright (podem conter dados na tela)
+test-results/
+playwright-report/
+*.png
+*.jpg
+*.jpeg
+*.webm
+*.mp4
+
+# Variáveis de ambiente / segredos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Backups e arquivos temporários
+*.bak
+*.tmp
+*~
+
+# Manter pastas vazias no repo
+!data/.gitkeep
+!logs/.gitkeep
