@@ -2,8 +2,9 @@ import logging
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import Iterable
 
-from .modelos import Status
+from .modelos import Resultado, Status
 
 LARG_NOME = 38
 LARG_CNPJ = 20
@@ -94,8 +95,11 @@ GRUPOS_SUMARIO = [
 ]
 
 
-def imprimir_sumario(resultados: list, logger: logging.Logger) -> None:
-    por_status: dict[Status, list] = {}
+def imprimir_sumario(
+    resultados: Iterable[Resultado],
+    logger: logging.Logger,
+) -> None:
+    por_status: dict[Status, list[Resultado]] = {}
     for r in resultados:
         por_status.setdefault(r.status, []).append(r)
 

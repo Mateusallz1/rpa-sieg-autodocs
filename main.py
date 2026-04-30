@@ -5,6 +5,8 @@ from pathlib import Path
 from playwright.sync_api import Error as PlaywrightError
 
 from src.browser import abrir_browser
+from src.config import AppConfig, carregar_config
+from src.evidencias import capturar_evidencias
 from src.modelos import Empresa, Resultado, Status
 from src.planilha import carregar_empresas
 from src.saida import StatusLine, configurar_logger, imprimir_sumario
@@ -27,7 +29,27 @@ def _classificar_pre_filtro(empresa: Empresa) -> Status | None:
     return None
 
 
+def _capturar_evidencia_erro(
+    *,
+    config: AppConfig,
+    page,
+    empresa: Empresa,
+    motivo: str,
+    logger,
+) -> None:
+    if not config.capture_error_evidence:
+        return
+    capturar_evidencias(
+        page=page,
+        empresa=empresa,
+        motivo=motivo,
+        dir_base=config.evidence_dir,
+        logger=logger,
+    )
+
+
 def main() -> int:
+    config = carregar_config()
     parser = argparse.ArgumentParser(
         description="RPA de cadastro de empresas no SIEG AutoDocs (PI)"
     )
@@ -35,8 +57,8 @@ def main() -> int:
         "planilha",
         type=Path,
         nargs="?",
-        default=Path("data/empresas.xlsx"),
-        help="Caminho da planilha (xlsx/csv). Padrão: data/empresas.xlsx",
+        default=config.planilha_path,
+        help=f"Caminho da planilha (xlsx/csv). Padrão: {config.planilha_path}",
     )
     parser.add_argument(
         "--login",
@@ -45,12 +67,15 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    logger = configurar_logger()
+    logger = configurar_logger(config.logs_dir)
 
     if args.login:
-        with abrir_browser() as (_ctx, page):
+        with abrir_browser(
+            perfil=config.chrome_profile_dir,
+            headless=config.headless,
+        ) as (_ctx, page):
             try:
-                fazer_login_interativo(page)
+                fazer_login_interativo(page, timings=config.timings)
                 logger.info("Login interativo concluído com sucesso.")
                 return 0
             except Exception as e:  # noqa: BLE001
@@ -72,7 +97,10 @@ def main() -> int:
     resultados: list[Resultado] = []
     status_line = StatusLine(total=total, logger=logger)
 
-    with abrir_browser() as (_ctx, page):
+    with abrir_browser(
+        perfil=config.chrome_profile_dir,
+        headless=config.headless,
+    ) as (_ctx, page):
         for idx, empresa in enumerate(empresas, start=1):
             status_line.iniciar(idx, empresa)
 
@@ -88,12 +116,21 @@ def main() -> int:
                     page,
                     empresa,
                     on_status=status_line.atualizar,
+                    logger=logger,
+                    config=config,
                 )
                 status_line.atualizar(status_final)
                 resultados.append(Resultado(empresa, status_final))
             except CadastroError as e:
                 status_line.atualizar(Status.ERRO, str(e))
                 resultados.append(Resultado(empresa, Status.ERRO, str(e)))
+                _capturar_evidencia_erro(
+                    config=config,
+                    page=page,
+                    empresa=empresa,
+                    motivo="cadastro-error",
+                    logger=logger,
+                )
                 logger.exception("Erro tratado em %s", empresa.cnpj)
             except PlaywrightError as e:
                 if _BROWSER_FECHADO in str(e):
@@ -108,11 +145,25 @@ def main() -> int:
                     break
                 status_line.atualizar(Status.ERRO, str(e))
                 resultados.append(Resultado(empresa, Status.ERRO, str(e)))
+                _capturar_evidencia_erro(
+                    config=config,
+                    page=page,
+                    empresa=empresa,
+                    motivo="playwright-error",
+                    logger=logger,
+                )
                 logger.exception("Erro Playwright em %s", empresa.cnpj)
             except Exception as e:  # noqa: BLE001
                 status_line.atualizar(Status.ERRO, f"inesperado: {e}")
                 resultados.append(
                     Resultado(empresa, Status.ERRO, f"inesperado: {e}")
+                )
+                _capturar_evidencia_erro(
+                    config=config,
+                    page=page,
+                    empresa=empresa,
+                    motivo="erro-inesperado",
+                    logger=logger,
                 )
                 logger.exception("Erro inesperado em %s", empresa.cnpj)
             finally:
